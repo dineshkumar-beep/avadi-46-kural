@@ -1,341 +1,466 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-void main() => runApp(const AvadiKuralApp());
+void main() => runApp(const FactoryPulseApp());
 
-class AvadiKuralApp extends StatelessWidget {
-  const AvadiKuralApp({super.key});
+const _ink = Color(0xFF172B4D);
+const _muted = Color(0xFF718096);
+const _canvas = Color(0xFFF4F7FB);
+const _blue = Color(0xFF4776E6);
+const _green = Color(0xFF17A673);
+const _orange = Color(0xFFF59E0B);
+const _red = Color(0xFFE45B63);
+
+class FactoryPulseApp extends StatelessWidget {
+  const FactoryPulseApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Avadi 46 Kural',
+        title: 'FactoryPulse • Production KPIs',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF176B58),
-            surface: const Color(0xFFF7F8F5),
-          ),
-          scaffoldBackgroundColor: const Color(0xFFF7F8F5),
+          scaffoldBackgroundColor: _canvas,
+          colorScheme: ColorScheme.fromSeed(seedColor: _blue, surface: Colors.white),
           fontFamily: 'Roboto',
         ),
-        home: const HomePage(),
+        home: const ProductionDashboard(),
       );
 }
 
-class Grievance {
-  Grievance({required this.title, required this.category, required this.area})
-      : id = 'AV-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-        submittedAt = DateTime.now();
-
-  final String id;
-  final String title;
-  final String category;
-  final String area;
-  final DateTime submittedAt;
-  String status = 'Submitted';
-}
-
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class ProductionDashboard extends StatefulWidget {
+  const ProductionDashboard({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<ProductionDashboard> createState() => _ProductionDashboardState();
 }
 
-class _HomePageState extends State<HomePage> {
-  int _tab = 0;
-  final List<Grievance> _reports = [
-    Grievance(title: 'Street light not working', category: 'Street lights', area: 'Avadi, Ward 46')
-      ..status = 'In progress',
-    Grievance(title: 'Garbage collection request', category: 'Sanitation', area: 'Kamaraj Nagar')
-      ..status = 'Submitted',
-  ];
+class _ProductionDashboardState extends State<ProductionDashboard> {
+  String _selectedLine = 'Assembly line 01';
+  String _period = 'Today';
 
-  Future<void> _newReport() async {
-    final report = await showModalBottomSheet<Grievance>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (_) => const NewReportSheet(),
-    );
-    if (report != null && mounted) {
-      setState(() => _reports.insert(0, report));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Report submitted • ${report.id}')),
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 1000;
+              return Row(
+                children: [
+                  if (wide) const _SideRail(),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _TopBar(wide: wide),
+                        Expanded(
+                          child: ListView(
+                            padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 24, wide ? 34 : 18, 36),
+                            children: [
+                              _pageHeading(wide),
+                              const SizedBox(height: 22),
+                              _filterBar(wide),
+                              const SizedBox(height: 20),
+                              _kpiGrid(constraints.maxWidth),
+                              const SizedBox(height: 20),
+                              _trendAndStatus(wide),
+                              const SizedBox(height: 20),
+                              _lowerPanels(wide),
+                              const SizedBox(height: 18),
+                              const _DataNote(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       );
+
+  Widget _pageHeading(bool wide) => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Production overview', style: TextStyle(fontSize: wide ? 28 : 24, fontWeight: FontWeight.w800, color: _ink)),
+              const SizedBox(height: 5),
+              const Text('Monitor line performance and shift output.', style: TextStyle(color: _muted, fontSize: 13)),
+            ]),
+          ),
+          if (wide)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE5EAF1))),
+              child: const Row(children: [Icon(Icons.calendar_today_outlined, size: 15, color: _muted), SizedBox(width: 8), Text('Monday, 24 June 2024', style: TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600))]),
+            ),
+        ],
+      );
+
+  Widget _filterBar(bool wide) {
+    final lineSelector = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE5EAF1))),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: _selectedLine,
+          isDense: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _muted),
+          items: const ['Assembly line 01', 'Assembly line 02', 'Packaging line 03']
+              .map((line) => DropdownMenuItem(value: line, child: Text(line, style: const TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600))))
+              .toList(),
+          onChanged: (value) => setState(() => _selectedLine = value ?? _selectedLine),
+        ),
+      ),
+    );
+    final periods = Row(mainAxisSize: MainAxisSize.min, children: ['Today', '7 days', '30 days'].map((period) {
+      final active = _period == period;
+      return Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => _period = period),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(color: active ? const Color(0xFFEAF0FF) : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+            child: Text(period, style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: active ? _blue : _muted)),
+          ),
+        ),
+      );
+    }).toList());
+    return wide
+        ? Row(children: [lineSelector, const Spacer(), const Icon(Icons.sync_rounded, size: 15, color: _green), const SizedBox(width: 5), const Text('Live data', style: TextStyle(color: _green, fontSize: 12, fontWeight: FontWeight.w600)), const SizedBox(width: 18), periods])
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Expanded(child: lineSelector), const SizedBox(width: 10), const _LiveBadge()]), const SizedBox(height: 10), Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE5EAF1))), child: periods)]);
+  }
+
+  Widget _kpiGrid(double availableWidth) {
+    final columns = availableWidth >= 1000 ? 3 : (availableWidth >= 640 ? 3 : 1);
+    final aspect = columns == 1 ? 2.45 : (columns == 2 ? 1.75 : 1.47);
+    return GridView.count(
+      crossAxisCount: columns,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 14,
+      mainAxisSpacing: 14,
+      childAspectRatio: aspect,
+      children: const [
+        _KpiCard(title: 'OEE', value: '82.4%', change: '+3.2%', subtitle: 'vs. previous period', icon: Icons.settings_suggest_outlined, color: _blue, progress: .824, target: 'Target 85%'),
+        _KpiCard(title: 'Productivity', value: '94.8%', change: '+1.8%', subtitle: 'vs. previous period', icon: Icons.bolt_rounded, color: _green, progress: .948, target: 'Target 95%'),
+        _KpiCard(title: 'Downtime', value: '1h 24m', change: '-12.5%', subtitle: 'vs. previous period', icon: Icons.timer_outlined, color: _orange, progress: .70, target: 'Planned 30m'),
+      ],
+    );
+  }
+
+  Widget _trendAndStatus(bool wide) {
+    final chart = _Panel(
+      title: 'OEE trend',
+      subtitle: 'Performance over the selected period',
+      trailing: const _Legend(items: [(_blue, 'OEE'), (_green, 'Target')]),
+      child: SizedBox(height: 240, child: _TrendChart(period: _period)),
+    );
+    final status = _LineStatusPanel(line: _selectedLine);
+    return wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 7, child: chart), const SizedBox(width: 16), Expanded(flex: 3, child: status)]) : Column(children: [chart, const SizedBox(height: 16), status]);
+  }
+
+  Widget _lowerPanels(bool wide) {
+    final output = _Panel(
+      title: 'Hourly production',
+      subtitle: 'Actual output against target',
+      trailing: const _Legend(items: [(_blue, 'Actual'), (Color(0xFFDCE5F4), 'Target')]),
+      child: SizedBox(height: 210, child: _OutputChart(period: _period)),
+    );
+    final downtime = _DowntimePanel();
+    return wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: output), const SizedBox(width: 16), Expanded(child: downtime)]) : Column(children: [output, const SizedBox(height: 16), downtime]);
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.wide});
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 68,
+        padding: EdgeInsets.symmetric(horizontal: wide ? 34 : 18),
+        decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Color(0xFFE9EDF3)))),
+        child: Row(children: [
+          Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFEAF0FF), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.factory_outlined, color: _blue, size: 20)),
+          const SizedBox(width: 10),
+          const Text('FactoryPulse', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
+          if (wide) ...[const SizedBox(width: 30), const Text('Overview', style: TextStyle(color: _blue, fontSize: 13, fontWeight: FontWeight.w700)), const SizedBox(width: 24), const Text('Reports', style: TextStyle(color: _muted, fontSize: 13)), const SizedBox(width: 24), const Text('設備', style: TextStyle(color: _muted, fontSize: 13))],
+          const Spacer(),
+          if (wide) const _LiveBadge(),
+          IconButton(tooltip: 'Notifications', onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No new alerts.'))), icon: const Icon(Icons.notifications_none_rounded, color: _muted)),
+          const SizedBox(width: 4),
+          CircleAvatar(radius: 16, backgroundColor: const Color(0xFFE7ECF5), child: const Text('OP', style: TextStyle(fontSize: 10, color: _ink, fontWeight: FontWeight.w700))),
+          if (wide) ...[const SizedBox(width: 8), const Text('Operator', style: TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600))],
+        ]),
+      );
+}
+
+class _SideRail extends StatelessWidget {
+  const _SideRail();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 70,
+        color: const Color(0xFF172B4D),
+        child: Column(children: [
+          const SizedBox(height: 24),
+          _railIcon(Icons.dashboard_rounded, selected: true),
+          const SizedBox(height: 12),
+          _railIcon(Icons.precision_manufacturing_outlined),
+          const SizedBox(height: 12),
+          _railIcon(Icons.bar_chart_rounded),
+          const Spacer(),
+          _railIcon(Icons.settings_outlined),
+          const SizedBox(height: 20),
+        ]),
+      );
+
+  Widget _railIcon(IconData icon, {bool selected = false}) => Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(color: selected ? const Color(0xFF2E4264) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, size: 20, color: selected ? Colors.white : const Color(0xFF9BAAC1)),
+      );
+}
+
+class _LiveBadge extends StatelessWidget {
+  const _LiveBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        decoration: BoxDecoration(color: const Color(0xFFEAF8F2), borderRadius: BorderRadius.circular(8)),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 7, color: _green), SizedBox(width: 6), Text('LIVE', style: TextStyle(color: _green, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .5))]),
+      );
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.title, required this.value, required this.change, required this.subtitle, required this.icon, required this.color, required this.progress, required this.target});
+  final String title;
+  final String value;
+  final String change;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final double progress;
+  final String target;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE8EDF4))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: color.withOpacity(.10), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size: 19)), const SizedBox(width: 9), Expanded(child: Text(title, style: const TextStyle(color: _muted, fontWeight: FontWeight.w600, fontSize: 12))), const Icon(Icons.more_horiz, color: Color(0xFFA8B2C1), size: 20)]),
+          const Spacer(),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(value, style: const TextStyle(fontSize: 25, height: 1, fontWeight: FontWeight.w800, color: _ink)), const SizedBox(width: 8), Container(margin: const EdgeInsets.only(bottom: 2), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFEAF8F2), borderRadius: BorderRadius.circular(5)), child: Text(change, style: const TextStyle(color: _green, fontSize: 10, fontWeight: FontWeight.w700)))]),
+          const SizedBox(height: 7),
+          Text(subtitle, style: const TextStyle(color: _muted, fontSize: 10)),
+          const SizedBox(height: 12),
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: const Color(0xFFF0F2F6), color: color)),
+          const SizedBox(height: 6),
+          Text(target, style: const TextStyle(color: _muted, fontSize: 10)),
+        ]),
+      );
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.title, required this.subtitle, required this.child, this.trailing});
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(18, 17, 18, 12),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE8EDF4))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w700)), const SizedBox(height: 4), Text(subtitle, style: const TextStyle(color: _muted, fontSize: 10))])), if (trailing != null) trailing!]),
+          const SizedBox(height: 12),
+          child,
+        ]),
+      );
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.items});
+  final List<(Color, String)> items;
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 10, children: items.map((item) => Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: item.$1, shape: BoxShape.circle)), const SizedBox(width: 4), Text(item.$2, style: const TextStyle(fontSize: 9, color: _muted))])).toList());
+}
+
+class _TrendChart extends StatelessWidget {
+  const _TrendChart({required this.period});
+  final String period;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = period == 'Today' ? const ['06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00'] : (period == '7 days' ? const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : const ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4', 'Wk 5', 'Wk 6', 'Wk 7']);
+    return CustomPaint(painter: _TrendPainter(labels: labels), child: const SizedBox.expand());
+  }
+}
+
+class _TrendPainter extends CustomPainter {
+  _TrendPainter({required this.labels});
+  final List<String> labels;
+  final _gridPaint = Paint()..color = const Color(0xFFEDF1F6)..strokeWidth = 1;
+  final _linePaint = Paint()..color = _blue..style = PaintingStyle.stroke..strokeWidth = 2.6..strokeCap = StrokeCap.round;
+  final _targetPaint = Paint()..color = _green..style = PaintingStyle.stroke..strokeWidth = 1.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 34.0, right = 5.0, top = 10.0, bottom = 24.0;
+    final width = size.width - left - right;
+    final height = size.height - top - bottom;
+    final labelStyle = const TextStyle(color: _muted, fontSize: 9);
+    for (var i = 0; i < 5; i++) {
+      final y = top + height * i / 4;
+      canvas.drawLine(Offset(left, y), Offset(size.width - right, y), _gridPaint);
+      final text = TextPainter(text: TextSpan(text: '${100 - i * 20}%', style: labelStyle), textDirection: TextDirection.ltr)..layout();
+      text.paint(canvas, Offset(0, y - 6));
+    }
+    final targetY = top + height * (100 - 85) / 100;
+    canvas.drawLine(Offset(left, targetY), Offset(size.width - right, targetY), _targetPaint..strokeWidth = 1.3);
+    const values = [73.0, 78, 76, 84, 81, 88, 82.4];
+    final points = List.generate(values.length, (i) => Offset(left + width * i / (values.length - 1), top + height * (100 - values[i]) / 100));
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      final previous = points[i - 1], current = points[i];
+      final midX = (previous.dx + current.dx) / 2;
+      path.cubicTo(midX, previous.dy, midX, current.dy, current.dx, current.dy);
+    }
+    canvas.drawPath(path, _linePaint);
+    for (var i = 0; i < points.length; i++) {
+      canvas.drawCircle(points[i], 3.2, Paint()..color = Colors.white);
+      canvas.drawCircle(points[i], 3.2, Paint()..color = _blue..style = PaintingStyle.stroke..strokeWidth = 1.8);
+      final text = TextPainter(text: TextSpan(text: labels[i], style: labelStyle), textDirection: TextDirection.ltr)..layout();
+      text.paint(canvas, Offset(points[i].dx - text.width / 2, size.height - 17));
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final pages = [
-      _dashboard(),
-      _reportsPage(),
-      const _InfoPage(
-        icon: Icons.location_city_outlined,
-        title: 'Avadi services',
-        subtitle: 'Find civic services and useful local contacts.',
-      ),
-      const _InfoPage(
-        icon: Icons.person_outline,
-        title: 'Your profile',
-        subtitle: 'Sign in will be available when account services are connected.',
-      ),
-    ];
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 20,
-        title: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.account_balance, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 11),
-          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Avadi 46 Kural', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            Text('WE THE LEADER', style: TextStyle(fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w600)),
-          ]),
-        ]),
-        actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You’re all caught up.'))),
-            icon: const Icon(Icons.notifications_none_rounded),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(child: pages[_tab]),
-      floatingActionButton: _tab < 2
-          ? FloatingActionButton.extended(
-              onPressed: _newReport,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Report an issue'),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'My reports'),
-          NavigationDestination(icon: Icon(Icons.apartment_outlined), selectedIcon: Icon(Icons.apartment_rounded), label: 'Services'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-        ],
-      ),
-    );
-  }
-
-  Widget _dashboard() => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
-        children: [
-          _welcomeCard(),
-          const SizedBox(height: 24),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Civic services', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            TextButton(onPressed: () => setState(() => _tab = 2), child: const Text('View all')),
-          ]),
-          const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.55,
-            children: const [
-              _ServiceTile(icon: Icons.lightbulb_outline, title: 'Street lights', color: Color(0xFFFFF1D7)),
-              _ServiceTile(icon: Icons.delete_outline, title: 'Sanitation', color: Color(0xFFE2F2EA)),
-              _ServiceTile(icon: Icons.water_drop_outlined, title: 'Water supply', color: Color(0xFFE2F0FA)),
-              _ServiceTile(icon: Icons.construction_outlined, title: 'Roads & drains', color: Color(0xFFF2E8FA)),
-            ],
-          ),
-          const SizedBox(height: 25),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Recent reports', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            TextButton(onPressed: () => setState(() => _tab = 1), child: const Text('See all')),
-          ]),
-          const SizedBox(height: 4),
-          if (_reports.isEmpty)
-            const _EmptyReports()
-          else
-            ..._reports.take(2).map((report) => _ReportCard(report: report)),
-        ],
-      );
-
-  Widget _welcomeCard() => Container(
-        padding: const EdgeInsets.all(21),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(colors: [Color(0xFF176B58), Color(0xFF23846B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(30)),
-            child: const Text('AVADI • WARD 46', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-          ),
-          const SizedBox(height: 17),
-          const Text('Your voice can\nmake a difference.', style: TextStyle(color: Colors.white, fontSize: 25, height: 1.2, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 9),
-          const Text('Report a civic issue and follow its progress.', style: TextStyle(color: Colors.white70, fontSize: 13)),
-          const SizedBox(height: 19),
-          OutlinedButton.icon(
-            onPressed: _newReport,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Submit a report'),
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
-          ),
-        ]),
-      );
-
-  Widget _reportsPage() => _reports.isEmpty
-      ? const _EmptyReports()
-      : ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 100), children: [
-          const Text('My reports', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text('${_reports.length} reports submitted', style: TextStyle(color: Colors.grey.shade600)),
-          const SizedBox(height: 18),
-          ..._reports.map((report) => _ReportCard(report: report)),
-        ]);
+  bool shouldRepaint(covariant _TrendPainter oldDelegate) => oldDelegate.labels != labels;
 }
 
-class _ServiceTile extends StatelessWidget {
-  const _ServiceTile({required this.icon, required this.title, required this.color});
-  final IconData icon;
-  final String title;
+class _LineStatusPanel extends StatelessWidget {
+  const _LineStatusPanel({required this.line});
+  final String line;
+
+  @override
+  Widget build(BuildContext context) => _Panel(
+        title: 'Line status',
+        subtitle: line,
+        child: Column(children: [
+          Row(children: [Container(width: 9, height: 9, decoration: const BoxDecoration(color: _green, shape: BoxShape.circle)), const SizedBox(width: 8), const Text('Running normally', style: TextStyle(fontSize: 12, color: _ink, fontWeight: FontWeight.w600)), const Spacer(), const Text('RUNNING', style: TextStyle(fontSize: 9, color: _green, fontWeight: FontWeight.w800, letterSpacing: .5))]),
+          const SizedBox(height: 17),
+          const _StatusValue(label: 'Current shift', value: 'Morning • A'),
+          const SizedBox(height: 12),
+          const _StatusValue(label: 'Units produced', value: '1,284 / 1,500'),
+          const SizedBox(height: 12),
+          const _StatusValue(label: 'Cycle time', value: '42 sec / unit'),
+          const SizedBox(height: 15),
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(value: .856, minHeight: 6, color: _green, backgroundColor: Color(0xFFEAF1EF))),
+          const SizedBox(height: 7),
+          const Row(children: [Text('Shift target progress', style: TextStyle(fontSize: 9, color: _muted)), Spacer(), Text('85.6%', style: TextStyle(fontSize: 10, color: _ink, fontWeight: FontWeight.w700))]),
+        ]),
+      );
+}
+
+class _StatusValue extends StatelessWidget {
+  const _StatusValue({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [Text(label, style: const TextStyle(color: _muted, fontSize: 10)), const Spacer(), Text(value, style: const TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w600))]);
+}
+
+class _OutputChart extends StatelessWidget {
+  const _OutputChart({required this.period});
+  final String period;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _OutputPainter(compact: period != 'Today'), child: const SizedBox.expand());
+}
+
+class _OutputPainter extends CustomPainter {
+  _OutputPainter({required this.compact});
+  final bool compact;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 28.0, right = 4.0, top = 8.0, bottom = 23.0;
+    final height = size.height - top - bottom;
+    final width = size.width - left - right;
+    final grid = Paint()..color = const Color(0xFFEDF1F6)..strokeWidth = 1;
+    for (var i = 0; i < 4; i++) {
+      final y = top + height * i / 3;
+      canvas.drawLine(Offset(left, y), Offset(size.width - right, y), grid);
+      final label = TextPainter(text: TextSpan(text: '${(3 - i) * 100}', style: const TextStyle(color: _muted, fontSize: 8)), textDirection: TextDirection.ltr)..layout();
+      label.paint(canvas, Offset(0, y - 5));
+    }
+    final actual = compact ? [70, 76, 82, 91, 87, 94, 89] : [58, 78, 67, 91, 82, 96, 73];
+    const labels = ['06', '08', '10', '12', '14', '16', '18'];
+    final group = width / actual.length;
+    for (var i = 0; i < actual.length; i++) {
+      final x = left + group * i + group * .2;
+      final barWidth = group * .25;
+      final targetHeight = height * .78;
+      final actualHeight = height * actual[i] / 100;
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, top + height - targetHeight, barWidth, targetHeight), const Radius.circular(3)), Paint()..color = const Color(0xFFDCE5F4));
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + barWidth + 3, top + height - actualHeight, barWidth, actualHeight), const Radius.circular(3)), Paint()..color = _blue);
+      final text = TextPainter(text: TextSpan(text: labels[i], style: const TextStyle(color: _muted, fontSize: 8)), textDirection: TextDirection.ltr)..layout();
+      text.paint(canvas, Offset(left + group * i + (group - text.width) / 2, size.height - 15));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OutputPainter oldDelegate) => oldDelegate.compact != compact;
+}
+
+class _DowntimePanel extends StatelessWidget {
+  const _DowntimePanel();
+
+  @override
+  Widget build(BuildContext context) => _Panel(
+        title: 'Downtime breakdown',
+        subtitle: 'Total downtime  •  1h 24m',
+        trailing: const Text('Today', style: TextStyle(color: _muted, fontSize: 10)),
+        child: Column(children: const [
+          _DowntimeRow(label: 'Machine fault', duration: '42 min', share: .50, color: _red),
+          SizedBox(height: 15),
+          _DowntimeRow(label: 'Changeover', duration: '24 min', share: .29, color: _orange),
+          SizedBox(height: 15),
+          _DowntimeRow(label: 'Material wait', duration: '18 min', share: .21, color: _blue),
+          SizedBox(height: 14),
+          Divider(height: 1, color: Color(0xFFEDF1F6)),
+          SizedBox(height: 11),
+          Row(children: [Icon(Icons.info_outline, size: 13, color: _muted), SizedBox(width: 6), Expanded(child: Text('Unplanned downtime is 54 minutes above target.', style: TextStyle(fontSize: 9, color: _muted)))]),
+        ]),
+      );
+}
+
+class _DowntimeRow extends StatelessWidget {
+  const _DowntimeRow({required this.label, required this.duration, required this.share, required this.color});
+  final String label;
+  final String duration;
+  final double share;
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$title reporting is available through “Report an issue”.'))),
-          child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Container(width: 38, height: 38, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: const Color(0xFF176B58), size: 21)),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          ])),
-        ),
-      );
+  Widget build(BuildContext context) => Column(children: [Row(children: [Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)), const SizedBox(width: 7), Expanded(child: Text(label, style: const TextStyle(fontSize: 10, color: _ink, fontWeight: FontWeight.w500))), Text(duration, style: const TextStyle(fontSize: 10, color: _ink, fontWeight: FontWeight.w700))]), const SizedBox(height: 7), ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: share, minHeight: 5, color: color, backgroundColor: const Color(0xFFF0F2F6)))]);
 }
 
-class _ReportCard extends StatelessWidget {
-  const _ReportCard({required this.report});
-  final Grievance report;
+class _DataNote extends StatelessWidget {
+  const _DataNote();
 
   @override
-  Widget build(BuildContext context) {
-    final active = report.status == 'In progress';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 11),
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
-      child: Padding(padding: const EdgeInsets.all(15), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFE8F3ED), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.assignment_outlined, color: Color(0xFF176B58))),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(report.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-          const SizedBox(height: 4),
-          Text('${report.category} • ${report.area}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-          const SizedBox(height: 9),
-          Row(children: [
-            Container(width: 7, height: 7, decoration: BoxDecoration(color: active ? Colors.orange : const Color(0xFF176B58), shape: BoxShape.circle)),
-            const SizedBox(width: 6),
-            Text(report.status, style: TextStyle(fontSize: 11, color: active ? Colors.orange.shade800 : const Color(0xFF176B58), fontWeight: FontWeight.w700)),
-            const Spacer(),
-            Text(report.id, style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
-          ]),
-        ])),
-      ])),
-    );
-  }
-}
-
-class NewReportSheet extends StatefulWidget {
-  const NewReportSheet({super.key});
-  @override
-  State<NewReportSheet> createState() => _NewReportSheetState();
-}
-
-class _NewReportSheetState extends State<NewReportSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _area = TextEditingController();
-  String _category = 'Sanitation';
-  static const _categories = ['Sanitation', 'Street lights', 'Water supply', 'Roads & drains', 'Other'];
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _area.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(22, 12, 22, MediaQuery.of(context).viewInsets.bottom + 22),
-        child: Form(key: _formKey, child: ListView(shrinkWrap: true, children: [
-          Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)))),
-          const SizedBox(height: 22),
-          const Text('Report a civic issue', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text('Share a few details so the right team can follow up.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-          const SizedBox(height: 20),
-          DropdownButtonFormField<String>(
-            value: _category,
-            decoration: const InputDecoration(labelText: 'Issue category', border: OutlineInputBorder()),
-            items: _categories.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-            onChanged: (value) => setState(() => _category = value ?? _category),
-          ),
-          const SizedBox(height: 14),
-          TextFormField(controller: _title, decoration: const InputDecoration(labelText: 'What is the issue?', hintText: 'Briefly describe the problem', border: OutlineInputBorder()), validator: (value) => value == null || value.trim().isEmpty ? 'Please describe the issue' : null),
-          const SizedBox(height: 14),
-          TextFormField(controller: _area, decoration: const InputDecoration(labelText: 'Location / area', hintText: 'Street, landmark or neighbourhood', border: OutlineInputBorder()), validator: (value) => value == null || value.trim().isEmpty ? 'Please add a location' : null),
-          const SizedBox(height: 20),
-          SizedBox(height: 52, child: FilledButton.icon(
-            onPressed: () {
-              if (_formKey.currentState!.validate()) {
-                Navigator.pop(context, Grievance(title: _title.text.trim(), category: _category, area: _area.text.trim()));
-              }
-            },
-            icon: const Icon(Icons.send_rounded),
-            label: const Text('Submit report'),
-          )),
-          const SizedBox(height: 8),
-          Text('Demo only: reports are stored on this device session and are not sent to a city service.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-        ])),
-      );
-}
-
-class _EmptyReports extends StatelessWidget {
-  const _EmptyReports();
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.assignment_outlined, size: 48, color: Colors.grey.shade400),
-        const SizedBox(height: 12),
-        const Text('No reports yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 5),
-        Text('Your submitted civic issues will show up here.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
-      ])));
-}
-
-class _InfoPage extends StatelessWidget {
-  const _InfoPage({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 52, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(height: 16),
-        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600, height: 1.4)),
-      ])));
+  Widget build(BuildContext context) => const Row(children: [Icon(Icons.info_outline, size: 13, color: _muted), SizedBox(width: 6), Expanded(child: Text('Dashboard preview uses sample production data. Connect a plant data source to display live KPIs.', style: TextStyle(fontSize: 10, color: _muted)))]);
 }
