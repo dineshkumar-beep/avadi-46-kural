@@ -87,11 +87,15 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         titleSpacing: 20,
         title: Row(children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.account_balance, color: Colors.white, size: 22),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/wetheleaders.jpg',
+              width: 68,
+              height: 44,
+              fit: BoxFit.cover,
+              semanticLabel: 'We The Leaders — Lead The Change',
+            ),
           ),
           const SizedBox(width: 11),
           const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

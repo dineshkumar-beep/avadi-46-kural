@@ -1,5 +1,5 @@
 name: avadi_46_kural
- description: "Avadi 46 Kural — civic services and grievance reporting"
+description: "Avadi 46 Kural — civic services and grievance reporting"
 version: 1.0.0+1
 publish_to: none
 
@@ -18,3 +18,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/wetheleaders.jpg
